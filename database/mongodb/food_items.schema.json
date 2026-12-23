@@ -1,0 +1,72 @@
+{
+  "collection": "food_items",
+  "description": "One flexible document per donation. PostgreSQL owns stock and status; this copy is kept in step through outbox_events.",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": ["status", "title", "description", "category", "dietary_tags", "allergens", "allergens_confirmed", "quantity", "location", "pickup", "sync_version", "created_at"],
+      "properties": {
+        "donation_id": {"bsonType": ["long", "int"], "description": "PostgreSQL key, set by the first outbox event"},
+        "status": {"enum": ["draft", "available", "reserved", "collected", "expired", "cancelled"]},
+        "title": {"bsonType": "string", "minLength": 1, "maxLength": 120},
+        "description": {"bsonType": "string", "minLength": 3, "maxLength": 1000},
+        "category": {
+          "bsonType": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {"enum": ["prepared_meals", "bakery", "fruit_vegetables", "dairy", "beverages", "packaged", "desserts"]},
+            "predicted": {"bsonType": "string"},
+            "confidence": {"bsonType": "double", "minimum": 0, "maximum": 1}
+          }
+        },
+        "dietary_tags": {"bsonType": "array", "uniqueItems": true, "items": {"enum": ["vegetarian", "vegan", "halal", "gluten_free"]}},
+        "allergens": {"bsonType": "array", "uniqueItems": true, "items": {"enum": ["nuts", "dairy", "gluten", "egg", "soy", "seafood"]}},
+        "allergens_confirmed": {"bsonType": "bool"},
+        "quantity": {
+          "bsonType": "object",
+          "required": ["total", "available", "unit"],
+          "properties": {
+            "total": {"bsonType": ["int", "long"], "minimum": 1},
+            "available": {"bsonType": ["int", "long"], "minimum": 0},
+            "unit": {"enum": ["meals", "kg", "items", "litres"]}
+          }
+        },
+        "location": {
+          "bsonType": "object",
+          "description": "GeoJSON point, longitude first",
+          "required": ["type", "coordinates"],
+          "properties": {
+            "type": {"enum": ["Point"]},
+            "coordinates": {"bsonType": "array", "minItems": 2, "maxItems": 2, "items": {"bsonType": "double"}}
+          }
+        },
+        "pickup": {
+          "bsonType": "object",
+          "required": ["start", "end"],
+          "properties": {"start": {"bsonType": "date"}, "end": {"bsonType": "date"}}
+        },
+        "images": {
+          "bsonType": "array",
+          "maxItems": 3,
+          "items": {
+            "bsonType": "object",
+            "required": ["file_id", "content_type"],
+            "properties": {
+              "file_id": {"bsonType": "objectId", "description": "GridFS file in food_images"},
+              "content_type": {"enum": ["image/jpeg", "image/png", "image/webp"]}
+            }
+          }
+        },
+        "metadata": {"bsonType": "object", "description": "Free-form: storage, cuisine, packaging, spice level..."},
+        "sync_version": {"bsonType": ["int", "long"], "minimum": 0},
+        "created_at": {"bsonType": "date"}
+      }
+    }
+  },
+  "indexes": [
+    {"keys": [["location", "2dsphere"], ["status", 1]], "name": "geo_status"},
+    {"keys": [["title", "text"], ["description", "text"]], "name": "food_text", "weights": {"title": 3, "description": 1}},
+    {"keys": [["status", 1], ["dietary_tags", 1]], "name": "status_diets"},
+    {"keys": [["metadata.$**", 1]], "name": "metadata_wildcard"}
+  ]
+}

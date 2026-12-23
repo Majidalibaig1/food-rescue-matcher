@@ -1,0 +1,23 @@
+{
+  "collection": "ai_predictions",
+  "description": "What the classifier suggested next to what the donor confirmed. Useful for measuring and retraining the model. Entries delete themselves after 180 days.",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": ["food_item_id", "text", "predicted_category", "confirmed_category", "created_at"],
+      "properties": {
+        "food_item_id": {"bsonType": "objectId"},
+        "text": {"bsonType": "string"},
+        "predicted_category": {"bsonType": "string"},
+        "confirmed_category": {"bsonType": "string"},
+        "confidence": {"bsonType": "double"},
+        "predicted_diets": {"bsonType": "array"},
+        "confirmed_diets": {"bsonType": "array"},
+        "created_at": {"bsonType": "date"}
+      }
+    }
+  },
+  "indexes": [
+    {"keys": [["created_at", 1]], "name": "ttl_180_days", "expireAfterSeconds": 15552000}
+  ]
+}
